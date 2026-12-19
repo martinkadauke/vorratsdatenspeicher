@@ -3,10 +3,12 @@ import jwt from 'jsonwebtoken';
 import sql, { adminSql, DEMO_MODE, openHousehold, closeHousehold, tenantContext, type TenantConn } from '../db.js';
 import { JWT_SECRET, INTERNAL_SECRET } from '../config.js';
 import type { User } from '../types.js';
+import { API_TOKEN_PREFIX, apiTokenAllows, findApiToken, type ApiTokenHit } from './apiToken.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
     reserved?: TenantConn; // demo: the household-scoped connection reserved for this request
+    apiToken?: ApiTokenHit; // set when the request came with an access key instead of a login
   }
 }
 
@@ -42,7 +44,19 @@ export function registerAuth(app: FastifyInstance): void {
     const token = (req.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
     if (!token) return reply.code(401).send({ error: 'unauthorized' });
     try {
-      const payload = jwt.verify(token, JWT_SECRET) as unknown as { sub: number };
+      // An access key (auth/apiToken.ts) stands in for the login, but only on its scope's routes.
+      let userId: number;
+      if (token.startsWith(API_TOKEN_PREFIX)) {
+        const key = await findApiToken(token);
+        if (!key) return reply.code(401).send({ error: 'unauthorized' });
+        if (!apiTokenAllows(key.scopes, req.method, url)) {
+          return reply.code(403).send({ error: 'token_scope', message: 'Dieser Zugangsschlüssel gilt hier nicht.' });
+        }
+        req.apiToken = key;
+        userId = key.userId;
+      } else {
+        userId = (jwt.verify(token, JWT_SECRET) as unknown as { sub: number }).sub;
+      }
       // Demo: load the user on the OWNER connection (bypasses RLS to bootstrap the request)
       // and pull the household/super-admin fields. Non-demo: the original single-household load.
       // `demo_scanned` answers "has this household ever scanned a receipt of its own?" for the
@@ -56,11 +70,11 @@ export function registerAuth(app: FastifyInstance): void {
                    (COALESCE(h.ocr_count, 0) > 0) AS demo_scanned,
                    (SELECT emoji FROM family_member WHERE user_id = u.id AND emoji IS NOT NULL ORDER BY sort_order LIMIT 1) AS member_emoji
             FROM users u LEFT JOIN household h ON h.id = u.household_id
-            WHERE u.id = ${payload.sub}`
+            WHERE u.id = ${userId}`
         : await sql`
             SELECT u.id, u.username, u.email, u.is_admin, u.sees_all_konten, u.can_write, u.prefers_dark, u.preferred_lang, u.has_seen_tour, u.has_seen_email_tutorial, u.pinned_chains, u.emoji,
                    (SELECT emoji FROM family_member WHERE user_id = u.id AND emoji IS NOT NULL ORDER BY sort_order LIMIT 1) AS member_emoji
-            FROM users u WHERE u.id = ${payload.sub}`;
+            FROM users u WHERE u.id = ${userId}`;
       if (!rows.length) return reply.code(401).send({ error: 'unauthorized' });
       const row = rows[0];
       const user = rows[0] as unknown as User;

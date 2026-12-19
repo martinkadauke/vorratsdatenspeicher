@@ -1209,6 +1209,18 @@
       "addedOn": "Added on {{date}}",
       "lastUsed": "last used {{date}}"
     },
+    "apiToken": {
+      "heading": "Access keys",
+      "intro": "For assistants like Claude: shopping lists only, no password.",
+      "namePlaceholder": "Name, e.g. Claude",
+      "create": "Create",
+      "onceOnly": "Shown only now. Copy it and keep it safe.",
+      "copy": "Copy",
+      "copied": "Key copied.",
+      "revoke": "Revoke",
+      "revokeTitle": "Revoke “{{name}}”?",
+      "revokeConfirm": "Whoever uses this key loses access to your shopping lists."
+    },
     "changePw": "Change password",
     "oldPw": "Old password",
     "newPw": "New password",

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { LogOut, Sparkles, Inbox, Bell, ChevronDown, ChevronRight, Paperclip, Undo2, Mail, Fingerprint } from 'lucide-react';
+import { LogOut, Sparkles, Inbox, Bell, ChevronDown, ChevronRight, Paperclip, Undo2, Mail, Fingerprint, KeyRound, Copy } from 'lucide-react';
 import { api, ApiError } from '../api/client';
 import { passkeySupported, listPasskeys, registerPasskey, deletePasskey } from '../api/passkey';
 import { MailForwardHelp } from '../components/MailForwardHelp';
@@ -149,6 +149,7 @@ export function Profile() {
       </Card>
 
       {!demo && <PasskeySettings />}
+      {!demo && <ApiTokenSettings />}
 
       <Card className="flex flex-col gap-3 p-4">
         <h2 className="text-base font-semibold">{t('profile.helpHeading')}</h2>
@@ -333,6 +334,72 @@ function PasskeySettings() {
           </Button>
         </>
       )}
+    </Card>
+  );
+}
+
+interface ApiToken { id: number; name: string; prefix: string; scopes: string[]; created_at: string; last_used_at: string | null }
+
+/** Access keys for assistants (backend auth/apiToken.ts): a key may only read and edit the
+ *  shopping lists, needs no password and is revoked here. The secret is shown once. */
+function ApiTokenSettings() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const { data } = useQuery({ queryKey: ['api-tokens'], queryFn: () => api<{ tokens: ApiToken[] }>('/api/me/api-tokens') });
+  const [name, setName] = useState('');
+  const [fresh, setFresh] = useState<string | null>(null);
+  const create = useMutation({
+    mutationFn: () => api<{ token: string }>('/api/me/api-tokens', { method: 'POST', body: { name: name.trim() } }),
+    onSuccess: (res) => { setFresh(res.token); setName(''); void qc.invalidateQueries({ queryKey: ['api-tokens'] }); },
+    onError: (e) => toast((e as Error).message, 'error'),
+  });
+  const revoke = async (k: ApiToken) => {
+    if (!(await confirm({ title: t('profile.apiToken.revokeTitle', { name: k.name }), message: t('profile.apiToken.revokeConfirm'), confirmLabel: t('profile.apiToken.revoke'), cancelLabel: t('common.cancel'), danger: true }))) return;
+    await api(`/api/me/api-tokens/${k.id}`, { method: 'DELETE' });
+    await qc.invalidateQueries({ queryKey: ['api-tokens'] });
+  };
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(fresh ?? ''); toast(t('profile.apiToken.copied'), 'success'); } catch { /* clipboard blocked: the key stays selectable */ }
+  };
+  const keys = data?.tokens ?? [];
+
+  return (
+    <Card className="flex flex-col gap-3 p-4">
+      <div className="flex items-center gap-2">
+        <KeyRound size={16} className="text-emerald-600 dark:text-emerald-500" />
+        <h2 className="text-base font-semibold">{t('profile.apiToken.heading')}</h2>
+      </div>
+      <p className="text-xs text-zinc-500">{t('profile.apiToken.intro')}</p>
+      {keys.length > 0 && (
+        <ul className="flex flex-col divide-y divide-zinc-100 dark:divide-zinc-800">
+          {keys.map(k => (
+            <li key={k.id} className="flex items-center justify-between gap-2 py-2">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium">{k.name}</p>
+                <p className="text-[11px] text-zinc-400">
+                  <span className="font-mono">{k.prefix}…</span>
+                  {' · '}{t('profile.passkey.addedOn', { date: new Date(k.created_at).toLocaleDateString() })}
+                  {k.last_used_at && ` · ${t('profile.passkey.lastUsed', { date: new Date(k.last_used_at).toLocaleDateString() })}`}
+                </p>
+              </div>
+              <button onClick={() => revoke(k)} className="shrink-0 text-xs text-red-500 hover:underline">{t('profile.apiToken.revoke')}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {fresh && (
+        <div className="flex flex-col gap-1.5 rounded-lg border border-amber-300 bg-amber-50 p-2.5 dark:border-amber-800/60 dark:bg-amber-950/30">
+          <p className="text-xs font-medium text-amber-800 dark:text-amber-300">{t('profile.apiToken.onceOnly')}</p>
+          <code className="select-all break-all font-mono text-xs">{fresh}</code>
+          <Button variant="secondary" onClick={copy}><Copy size={14} /> {t('profile.apiToken.copy')}</Button>
+        </div>
+      )}
+      <form className="flex gap-2" onSubmit={e => { e.preventDefault(); if (name.trim()) create.mutate(); }}>
+        <Input value={name} onChange={e => setName(e.target.value)} placeholder={t('profile.apiToken.namePlaceholder')} className="min-w-0 flex-1" />
+        <Button type="submit" variant="secondary" disabled={!name.trim() || create.isPending}>
+          <KeyRound size={14} /> {t('profile.apiToken.create')}
+        </Button>
+      </form>
     </Card>
   );
 }

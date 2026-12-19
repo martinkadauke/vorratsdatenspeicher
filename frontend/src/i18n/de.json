@@ -1211,6 +1211,18 @@
       "addedOn": "Hinzugefügt am {{date}}",
       "lastUsed": "zuletzt {{date}}"
     },
+    "apiToken": {
+      "heading": "Zugangsschlüssel",
+      "intro": "Für Assistenten wie Claude: nur Einkaufslisten, kein Passwort.",
+      "namePlaceholder": "Name, z. B. Claude",
+      "create": "Erstellen",
+      "onceOnly": "Nur jetzt sichtbar. Kopieren und sicher ablegen.",
+      "copy": "Kopieren",
+      "copied": "Schlüssel kopiert.",
+      "revoke": "Widerrufen",
+      "revokeTitle": "„{{name}}“ widerrufen?",
+      "revokeConfirm": "Wer diesen Schlüssel benutzt, kommt danach nicht mehr an deine Einkaufslisten."
+    },
     "changePw": "Passwort ändern",
     "oldPw": "Altes Passwort",
     "newPw": "Neues Passwort",

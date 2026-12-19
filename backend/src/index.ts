@@ -15,6 +15,7 @@ import { setEmailBaseUrl } from './email/templates.js';
 import { registerAuth, requireAdmin } from './auth/plugin.js';
 import { authRoutes } from './auth/routes.js';
 import { webauthnRoutes } from './auth/webauthn.js';
+import { apiTokenRoutes } from './auth/apiToken.js';
 import { receiptRoutes } from './routes/receipts.js';
 import { articleRoutes } from './routes/articles.js';
 import { categoryRoutes } from './routes/categories.js';
@@ -162,6 +163,7 @@ async function main(): Promise<void> {
 
   authRoutes(app);
   webauthnRoutes(app);
+  apiTokenRoutes(app);         // access keys for assistants (off on the demo)
   receiptRoutes(app);
   accountBalanceRoutes(app);   // Finanzen → Konten: Stände, Bewegungen, Schwelle
   articleRoutes(app);
